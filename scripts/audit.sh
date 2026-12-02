@@ -36,5 +36,25 @@ check 'Default incoming policy' deny "$(awk '/^Default:/ && $3 == "(incoming)," 
 
 echo '[3] User accounts'
 awk -F: '$3 >= 1000 && $3 < 65534 {printf "  %s (uid=%s)\n", $1, $3}' /etc/passwd
+
+echo '[4] Web server'
+check 'Nginx is active' active "$(systemctl is-active nginx)"
+if sudo nginx -t >/dev/null 2>&1; then
+    check 'Nginx configuration is valid' yes yes
+else
+    check 'Nginx configuration is valid' yes no
+fi
+if openssl x509 -in /etc/ssl/certs/devops.crt -noout \
+    -checkend "${CERT_MIN_SECONDS:-2592000}" >/dev/null 2>&1; then
+    check 'Certificate meets the minimum validity period' yes yes
+else
+    check 'Certificate meets the minimum validity period' yes no
+fi
+if writable=$(sudo find /var/www/devops-site -perm -o+w -print -quit) &&
+    [[ -z "$writable" && "$(sudo stat -c '%a' /etc/ssl/private/devops.key)" == 600 ]]; then
+    check 'Site and private key permissions' yes yes
+else
+    check 'Site and private key permissions' yes no
+fi
 printf 'Passed: %d, failed: %d\n' "$passed" "$failed"
 [[ $failed -eq 0 ]]

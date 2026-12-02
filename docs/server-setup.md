@@ -78,3 +78,21 @@ sudo ufw status verbose
 1. `01-clean-install` — после обновления Ubuntu, проверки сети и выключения гостя.
 2. `02-keys-configured` — после проверки ключа и клиентского псевдонима devops.
 3. `03-ssh-hardened` — после проверки разрешённого и запрещённых входов на порту 2222.
+
+## 8. Веб-сервер
+
+Установить `nginx` и `rsync` из репозитория Ubuntu. Создать каталог `/var/www/devops-site` с владельцем `devops:devops` и правами `755`. Файлы ресурса имеют права `644`.
+
+```sh
+sudo openssl req -x509 -nodes -days 365 -newkey rsa:2048 \
+    -keyout /etc/ssl/private/devops.key -out /etc/ssl/certs/devops.crt \
+    -subj '/CN=devops.local' -addext 'subjectAltName=DNS:devops.local'
+sudo chmod 600 /etc/ssl/private/devops.key
+sudo chmod 644 /etc/ssl/certs/devops.crt
+```
+
+Оба файла принадлежат root. Срок действия сертификата — 365 дней. Скопировать на хост по проверенному SSH только открытый сертификат в `~/devops.crt`.
+
+В `/etc/nginx/sites-available/devops-site` создать блок `server_name devops.local` для IPv4/IPv6 на порту 80 с `return 301 https://$host$request_uri;`. Второй блок обслуживает порт 443 с `ssl` и `ssl_protocols TLSv1.2 TLSv1.3;`. В нём задать пути к сертификату и приватному ключу, `root /var/www/devops-site;`, `index index.html;`, `location / { try_files $uri $uri/ =404; }` и `error_page 404 /404.html;`. Оба блока пишут запросы в `/var/log/nginx/devops-site.access.log`, HTTPS записывает ошибки в `/var/log/nginx/devops-site.error.log`.
+
+Создать символическую ссылку на конфигурацию в `sites-enabled` и отключить стандартный ресурс командой `sudo unlink /etc/nginx/sites-enabled/default`. Выполнить `sudo nginx -t && sudo systemctl reload nginx`. Проверить HTTP 301 и HTTPS 200 с `curl --cacert ~/devops.crt`. Выполнить `scripts/deploy.sh --dry-run`, затем `scripts/deploy.sh`. Контрольная точка после настройки HTTPS — `04-nginx-https`.
