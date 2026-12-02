@@ -56,5 +56,20 @@ if writable=$(sudo find /var/www/devops-site -perm -o+w -print -quit) &&
 else
     check 'Site and private key permissions' yes no
 fi
+
+echo '[5] Containers'
+check 'Docker is active' active "$(systemctl is-active docker)"
+check 'PostgreSQL is healthy' healthy \
+    "$(sudo docker inspect --format '{{.State.Health.Status}}' app-db-1 2>/dev/null)"
+if listeners=$(ss -H -tln) &&
+    awk '$4 ~ /:(5000|5432)$/ && $4 !~ /^127\.0\.0\.1:/ {bad=1}
+         END {exit bad}' <<< "$listeners"; then
+    check 'Application and database ports are limited to loopback' yes yes
+else
+    check 'Application and database ports are limited to loopback' yes no
+fi
+devops_home=$(getent passwd devops | cut -d: -f6)
+check 'Application environment file has mode 600' 600 \
+    "$(sudo stat -c '%a' "$devops_home/app/.env" 2>/dev/null)"
 printf 'Passed: %d, failed: %d\n' "$passed" "$failed"
 [[ $failed -eq 0 ]]

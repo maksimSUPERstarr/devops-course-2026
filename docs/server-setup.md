@@ -96,3 +96,25 @@ sudo chmod 644 /etc/ssl/certs/devops.crt
 В `/etc/nginx/sites-available/devops-site` создать блок `server_name devops.local` для IPv4/IPv6 на порту 80 с `return 301 https://$host$request_uri;`. Второй блок обслуживает порт 443 с `ssl` и `ssl_protocols TLSv1.2 TLSv1.3;`. В нём задать пути к сертификату и приватному ключу, `root /var/www/devops-site;`, `index index.html;`, `location / { try_files $uri $uri/ =404; }` и `error_page 404 /404.html;`. Оба блока пишут запросы в `/var/log/nginx/devops-site.access.log`, HTTPS записывает ошибки в `/var/log/nginx/devops-site.error.log`.
 
 Создать символическую ссылку на конфигурацию в `sites-enabled` и отключить стандартный ресурс командой `sudo unlink /etc/nginx/sites-enabled/default`. Выполнить `sudo nginx -t && sudo systemctl reload nginx`. Проверить HTTP 301 и HTTPS 200 с `curl --cacert ~/devops.crt`. Выполнить `scripts/deploy.sh --dry-run`, затем `scripts/deploy.sh`. Контрольная точка после настройки HTTPS — `04-nginx-https`.
+
+## 9. Контейнеризация
+
+Docker Engine 29.10.1 и Compose 5.8.1 установлены из официального APT-репозитория Docker для Ubuntu Noble. Пакеты: `docker-ce`, `docker-ce-cli`, `containerd.io`, `docker-buildx-plugin`, `docker-compose-plugin`. Проверить версии командами `sudo docker version` и `sudo docker compose version`. Группа `docker` пуста. Административные команды от `devops` выполняются через `sudo`.
+
+С хоста доставить `app/` в `/home/devops/app` командой `rsync -avz --delete --exclude=.env app/ devops:app/`. На сервере создать `.env` по `.env.example` с правами 600 и новым случайным паролем, например через `openssl rand -hex 16`. Существующий пароль сохраняется при обновлении приложения. Секрет остаётся на гостевой системе. Запуск из `~/app`: `sudo docker compose up -d --build --wait`.
+
+Gunicorn публикует только `127.0.0.1:5000`. PostgreSQL 16 доступен как `db:5432` внутри сети `app_backend`. Порт базы не публикуется. Данные сохраняются в томе `app_db_data`. Обычный `docker compose down` сохраняет этот том.
+
+В HTTPS-блоке `/etc/nginx/sites-available/devops-site` добавить:
+
+```nginx
+location /app/ {
+    proxy_pass http://127.0.0.1:5000/;
+    proxy_set_header Host $host;
+    proxy_set_header X-Real-IP $remote_addr;
+    proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;
+    proxy_set_header X-Forwarded-Proto $scheme;
+}
+```
+
+Применить через `sudo nginx -t && sudo systemctl reload nginx`. С хоста проверить `https://devops.local/app/health`, `https://devops.local/app/` и статический корень с `curl --cacert ~/devops.crt`. Контрольный снимок — `05-docker-compose`.
