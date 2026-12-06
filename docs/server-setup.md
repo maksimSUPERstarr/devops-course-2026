@@ -78,3 +78,20 @@ sudo ufw status verbose
 1. `01-clean-install` — после обновления Ubuntu, проверки сети и выключения гостя.
 2. `02-keys-configured` — после проверки ключа и клиентского псевдонима devops.
 3. `03-ssh-hardened` — после проверки разрешённого и запрещённых входов на порту 2222.
+
+## 10. Ansible
+
+Практика № 11 начинается со снимка `01-clean-install`. Проект находится в `ansible/`. Управляющий узел — Linux или WSL с Ansible, управляемый — `devops-vm` на Ubuntu Server 24.04 amd64. Для практики используется Host-only и порт SSH 22.
+
+- `inventory/bootstrap.ini` использует `student` и интерактивные пароли SSH и sudo.
+- `inventory/prod.ini` использует `devops`, ключ `~/.ssh/devops_vm` на управляющем узле и неинтерактивный sudo.
+- `base` устанавливает системные зависимости и Docker из официального репозитория. `ssh` настраивает ключ, sudo, SSH и UFW. `nginx` публикует reverse proxy на порту 80. `app` загружает проверенный образ, запускает контейнер и проверяет `/health`.
+- Образ — `ghcr.io/maksimsuperstarr/devops-ci-app:4052589e1a2359b61a858cbbb0b5f21ee9f972f0`. Порт контейнера опубликован на `127.0.0.1:5000` VM. С управляющего узла проверяется `http://192.168.56.101/health`. После восстановления снимка адрес необходимо сверить с фактическим адресом Host-only.
+
+```sh
+cd ansible
+ansible-galaxy collection install -r requirements.yml
+ansible-playbook -i inventory/bootstrap.ini site.yml --ask-pass --ask-become-pass
+ansible-playbook site.yml
+ansible-playbook verify.yml
+```

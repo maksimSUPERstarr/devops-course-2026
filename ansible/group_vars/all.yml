@@ -1,0 +1,6 @@
+---
+app_image: ghcr.io/maksimsuperstarr/devops-ci-app
+app_tag: "4052589e1a2359b61a858cbbb0b5f21ee9f972f0"
+app_container_name: devops-ci-app
+app_host_port: 5000
+app_internal_port: 5000
