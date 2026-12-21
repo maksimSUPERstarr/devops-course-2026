@@ -2,6 +2,8 @@
 
 Стек для выделенной учебной Ubuntu Server с Docker Engine (rootful, `/var/lib/docker`) и Compose V2. Используются Prometheus, Grafana, Node Exporter, cAdvisor и изолированный `monitoring-demo` с лимитами CPU 0.5 и RAM 128 МиБ.
 
+Для cAdvisor дополнительно отключены метрики disk и diskIO: на внешнем диске длительный подсчёт использования файловой системы задерживал обновление счётчиков CPU. Метрики CPU и памяти включены, интервалы опроса сохранены.
+
 Перенесите файлы в `~/monitoring` на VM и выполните:
 
 ```sh
